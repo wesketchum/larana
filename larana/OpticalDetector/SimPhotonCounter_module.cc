@@ -160,7 +160,7 @@ namespace opdet {
                          double reflectedT0 = 0.0) const;
 
     /// Returns if we label as "visibile" a photon with specified wavelength [nm].
-    bool isVisible(double wavelength) const { return fWavelength < kVisibleThreshold; }
+    bool isVisible(double wavelength) const { return wavelength >= kVisibleThreshold; }
   };
 }
 
