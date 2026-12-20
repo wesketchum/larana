@@ -154,13 +154,16 @@ namespace opdet {
 
     bool const fUseLitePhotons;
 
+    enum class StoreWhat { both, direct, reflected };
+
     void storeVisibility(int channel,
                          int nDirectPhotons,
                          int nReflectedPhotons,
-                         double reflectedT0 = 0.0) const;
+                         double reflectedT0 = 0.0,
+                         StoreWhat what = StoreWhat::both) const;
 
     /// Returns if we label as "visibile" a photon with specified wavelength [nm].
-    bool isVisible(double wavelength) const { return fWavelength < kVisibleThreshold; }
+    bool isVisible(double wavelength) const { return wavelength >= kVisibleThreshold; }
   };
 }
 
@@ -650,8 +653,15 @@ namespace opdet {
               fCountEventAll += fCountOpDetAll;
               fCountEventDetected += fCountOpDetDetected;
 
-              if (fPVS->IsBuildJob())
-                storeVisibility(fOpChannel, fCountOpDetDetected, fCountOpDetReflDetected, fT0_vis);
+              // The direct and the "Reflected" collections are separate products here:
+              // each one may only set its own library entry, because SetLibraryEntry() assigns.
+              if (fPVS->IsBuildJob()) {
+                storeVisibility(fOpChannel,
+                                fCountOpDetDetected,
+                                fCountOpDetReflDetected,
+                                fT0_vis,
+                                Reflected ? StoreWhat::reflected : StoreWhat::direct);
+              }
 
               // Give per OpDet output
               if (fVerbosity > 2)
@@ -681,7 +691,8 @@ namespace opdet {
   void SimPhotonCounter::storeVisibility(int channel,
                                          int nDirectPhotons,
                                          int nReflectedPhotons,
-                                         double reflectedT0 /* = 0.0 */
+                                         double reflectedT0 /* = 0.0 */,
+                                         StoreWhat what /* = StoreWhat::both */
   ) const
   {
     phot::PhotonVisibilityService& pvs = *(art::ServiceHandle<phot::PhotonVisibilityService>());
@@ -693,10 +704,11 @@ namespace opdet {
     double NProd;
     fPVS->RetrieveLightProd(VoxID, NProd);
 
-    pvs.SetLibraryEntry(VoxID, channel, double(nDirectPhotons) / NProd);
+    if (what != StoreWhat::reflected)
+      pvs.SetLibraryEntry(VoxID, channel, double(nDirectPhotons) / NProd);
 
     //store reflected light
-    if (fPVS->StoreReflected()) {
+    if (what != StoreWhat::direct && fPVS->StoreReflected()) {
       pvs.SetLibraryEntry(VoxID, channel, double(nReflectedPhotons) / NProd, true);
 
       //store reflected first arrival time
